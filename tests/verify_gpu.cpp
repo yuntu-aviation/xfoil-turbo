@@ -46,6 +46,7 @@ int main(int argc, char** argv) {
     { PolarConfig c; c.reinf1 = 5e5f; c.minf1 = 0.10f; c.xstrip[0]=0.1f; c.xstrip[1]=0.1f; c.acrit[0]=5.0f; c.acrit[1]=5.0f; add_case("xtr_ncrit5", 0, c, make_seq(0, 10, 2)); }
     { PolarConfig c; c.reinf1 = 5e5f; c.minf1 = 0.20f; c.retyp=2; c.matyp=2; add_case("type2", 1, c, make_seq(2, 10, 2)); }
     { PolarConfig c; c.reinf1 = 1e6f; c.minf1 = 0.0f; add_case("flap10_pos", 4, c, make_seq(0, 8, 2)); add_case("flap10_neg", 4, c, make_seq(-2, -2, -2)); }
+    { PolarConfig c; c.reinf1 = 1e5f; c.minf1 = 0.0f; c.idamp = 1; add_case("0012_idamp1", 0, c, make_seq(0, 8, 1)); }
 
     std::printf("Running CPU gold...\n");
     auto cpu_res = solve_batch_cpu(gold_afs, gjobs, 0, true);

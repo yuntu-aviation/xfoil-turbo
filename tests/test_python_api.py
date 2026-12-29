@@ -12,6 +12,11 @@ sys.path.insert(0, str(ROOT / "python"))
 
 import xfoil_turbo as xt
 
+# Official xfoil.exe 6.99 with DAMP on: PANE, Mach 0, Ncrit 9, ITER 100, alpha 0..8 step 1.
+# NACA code, Re, ((alpha index, CL, CD), ...)
+MIT_DAMP = (("0012", 1e5, ((1, 0.2184, 0.0149), (4, 0.5315, 0.01507))),
+            ("0018", 3e4, ((1, 0.3045, 0.04407), (7, 0.6576, 0.0542))))
+
 
 def main():
     gpu_ok = xt.cuda_init()
@@ -97,6 +102,34 @@ def main():
     )
     assert n_both > 5500 and max_dcl < 5e-4 and max_dcd < 5e-5
     print("PYTHON API TESTS: ALL PASSED")
+
+
+def check_modified_amplification(backend):
+    """idamp=1 (DAMPL2) against official xfoil.exe 6.99 with OPER DAMP on."""
+    afs = [xt.Airfoil.naca(code) for code, _, _ in MIT_DAMP]
+    alphas = np.arange(0.0, 8.1, 1.0)
+    jobs = [(k, xt.PolarConfig(re=re, idamp=1), alphas) for k, (_, re, _) in enumerate(MIT_DAMP)]
+    polars, stats = xt.solve_batch(afs, jobs, backend=backend)
+    if backend == "gpu":
+        assert stats.gpu_steps > 0
+    for (code, _, points), pol in zip(MIT_DAMP, polars):
+        assert np.all(pol["converged"] == 1), (backend, code)
+        for i, cl, cd in points:
+            assert abs(pol["cl"][i] - cl) < 5e-4, (backend, code, i, pol["cl"][i], cl)
+            assert abs(pol["cd"][i] - cd) < 5e-5, (backend, code, i, pol["cd"][i], cd)
+
+
+def test_modified_amplification_cpu():
+    check_modified_amplification("cpu")
+
+
+def test_modified_amplification_gpu():
+    if not xt.cuda_init():
+        if os.environ.get("XFOIL_TEST_REQUIRE_GPU") == "1":
+            raise AssertionError(f"GPU required, found: {xt.cuda_device_name()}")
+        import pytest
+        pytest.skip("CUDA is not available")
+    check_modified_amplification("gpu")
 
 
 def test_python_api():

@@ -419,32 +419,34 @@ __device__ void d_dampl(float hk, float th, float rt,
 
 __device__ __noinline__ void d_dampl2(float hk, float th, float rt,
                                       float& ax, float& ax_hk, float& ax_th, float& ax_rt) {
-    const float dgr = 0.08f, hk1 = 3.5f, hk2 = 4.0f;
+    const float dgr = 0.08f, hk1 = 3.8f, hk2 = 4.2f;
     float hmi = 1.0f / (hk - 1.0f), hmi_hk = -hmi * hmi;
     float aa = 2.492f * d_fast_exp(0.43f * d_fast_log(hmi)), aa_hk = (aa / hmi) * 0.43f * hmi_hk;
     float bb = d_fast_tanh(14.0f * hmi - 9.24f), bb_hk = (1.0f - bb * bb) * 14.0f * hmi_hk;
     float grc = aa + 0.7f * (bb + 1.0f), grc_hk = aa_hk + 0.7f * bb_hk;
     float gr = d_fast_log10(rt), gr_rt = 1.0f / (2.3025851f * rt);
-    if (gr < grc - dgr) { ax = ax_hk = ax_th = ax_rt = 0.0f; return; }
-    float rnorm = (gr - (grc - dgr)) / (2.0f * dgr);
-    float rn_hk = -grc_hk / (2.0f * dgr), rn_rt = gr_rt / (2.0f * dgr);
-    float rfac, rfac_hk, rfac_rt;
-    if (rnorm >= 1.0f) { rfac = 1.0f; rfac_hk = 0.0f; rfac_rt = 0.0f; }
+    if (gr < grc - dgr) { ax = ax_hk = ax_th = ax_rt = 0.0f; } // no return: the separated branch below still applies
     else {
-        rfac = 3.0f * rnorm * rnorm - 2.0f * rnorm * rnorm * rnorm;
-        float r_rn = 6.0f * rnorm - 6.0f * rnorm * rnorm;
-        rfac_hk = r_rn * rn_hk; rfac_rt = r_rn * rn_rt;
+        float rnorm = (gr - (grc - dgr)) / (2.0f * dgr);
+        float rn_hk = -grc_hk / (2.0f * dgr), rn_rt = gr_rt / (2.0f * dgr);
+        float rfac, rfac_hk, rfac_rt;
+        if (rnorm >= 1.0f) { rfac = 1.0f; rfac_hk = 0.0f; rfac_rt = 0.0f; }
+        else {
+            rfac = 3.0f * rnorm * rnorm - 2.0f * rnorm * rnorm * rnorm;
+            float r_rn = 6.0f * rnorm - 6.0f * rnorm * rnorm;
+            rfac_hk = r_rn * rn_hk; rfac_rt = r_rn * rn_rt;
+        }
+        float arg = 3.87f * hmi - 2.52f, arg_hk = 3.87f * hmi_hk;
+        float ex = d_fast_exp(-arg * arg), ex_hk = ex * (-2.0f * arg * arg_hk);
+        float dadr = 0.028f * (hk - 1.0f) - 0.0345f * ex, dadr_hk = 0.028f - 0.0345f * ex_hk;
+        float brg = -20.0f * hmi, ebrg = d_fast_exp(brg);
+        float af = -0.05f + 2.7f * hmi - 5.5f * hmi * hmi + 3.0f * hmi * hmi * hmi + 0.1f * ebrg;
+        float af_hk = (2.7f - 11.0f * hmi + 9.0f * hmi * hmi - 2.0f * ebrg) * hmi_hk;
+        ax    = (af * dadr / th) * rfac;
+        ax_hk = (af_hk * dadr / th + af * dadr_hk / th) * rfac + (af * dadr / th) * rfac_hk;
+        ax_th = -ax / th;
+        ax_rt = (af * dadr / th) * rfac_rt;
     }
-    float arg = 3.87f * hmi - 2.52f, arg_hk = 3.87f * hmi_hk;
-    float ex = d_fast_exp(-arg * arg), ex_hk = ex * (-2.0f * arg * arg_hk);
-    float dadr = 0.028f * (hk - 1.0f) - 0.0345f * ex, dadr_hk = 0.028f - 0.0345f * ex_hk;
-    float brg = -20.0f * hmi, ebrg = d_fast_exp(brg);
-    float af = -0.05f + 2.7f * hmi - 5.5f * hmi * hmi + 3.0f * hmi * hmi * hmi + 0.1f * ebrg;
-    float af_hk = (2.7f - 11.0f * hmi + 9.0f * hmi * hmi - 2.0f * ebrg) * hmi_hk;
-    ax    = (af * dadr / th) * rfac;
-    ax_hk = (af_hk * dadr / th + af * dadr_hk / th) * rfac + (af * dadr / th) * rfac_hk;
-    ax_th = -ax / th;
-    ax_rt = (af * dadr / th) * rfac_rt;
     if (hk < hk1) return;
     float hnorm = (hk - hk1) / (hk2 - hk1), hn_hk = 1.0f / (hk2 - hk1);
     float hfac = (hnorm >= 1.0f) ? 1.0f : (3.0f * hnorm * hnorm - 2.0f * hnorm * hnorm * hnorm);
@@ -455,11 +457,15 @@ __device__ __noinline__ void d_dampl2(float hk, float th, float rt,
     float tnr = d_fast_tanh(1.2f * (gr - gr0));
     float tnr_rt = (1.0f - tnr * tnr) * 1.2f * gr_rt;
     float tnr_hk = -(1.0f - tnr * tnr) * 1.2f * gr0_hk;
-    float ax2 = (0.086f * tnr - 0.25f / ((hk - 1.0f) * (hk - 1.0f))) / th;
-    float ax2_hk = (0.086f * tnr_hk + 0.5f / ((hk - 1.0f) * (hk - 1.0f) * (hk - 1.0f))) / th;
+    float hm15 = hmi * sqrtf(hmi); // (hk-1)^-1.5
+    float ax2 = (0.086f * tnr - 0.25f * hm15) / th;
+    float ax2_hk = (0.086f * tnr_hk + 0.375f * hm15 * hmi) / th;
     float ax2_rt = (0.086f * tnr_rt) / th, ax2_th = -ax2 / th;
     if (ax2 < 0.0f) { ax2 = ax2_hk = ax2_rt = ax2_th = 0.0f; }
-    ax += hfac * ax2; ax_hk += hfac * ax2_hk + hf_hk * ax2; ax_rt += hfac * ax2_rt; ax_th += hfac * ax2_th;
+    ax_hk = hfac * ax2_hk + (1.0f - hfac) * ax_hk + hf_hk * (ax2 - ax);
+    ax    = hfac * ax2    + (1.0f - hfac) * ax;
+    ax_rt = hfac * ax2_rt + (1.0f - hfac) * ax_rt;
+    ax_th = hfac * ax2_th + (1.0f - hfac) * ax_th;
 }
 
 __device__ void d_axset(float hk1, float t1, float rt1, float a1,
