@@ -881,6 +881,11 @@ inline void stfind(SolverState& st) {
     st.sst_gp = (st.s[i] - st.sst) / dgam;
 }
 
+// Whether both sides, with the wake, fit the boundary layer arrays. XFOIL checks this in IBLPAN.
+inline bool layers_fit(const SolverState& st) {
+    return std::max(st.ist, st.n - st.ist) + 1 + st.nw <= IVX;
+}
+
 inline void iblpan(SolverState& st) {
     // Top side (is=0)
     int ibl = 1;
@@ -1021,12 +1026,14 @@ inline void ueset(SolverState& st) {
     }
 }
 
-inline void stmove(SolverState& st) {
+// Returns false when the stagnation point has moved so far that the layers do not fit.
+inline bool stmove(SolverState& st) {
     int istold = st.ist;
     stfind(st);
     if (istold == st.ist) {
         xicalc(st);
     } else {
+        if (!layers_fit(st)) return false;
         iblpan(st);
         uicalc(st);
         xicalc(st);
@@ -1098,6 +1105,7 @@ inline void stmove(SolverState& st) {
             st.mass[is][ibl] = st.dstr[is][ibl] * st.uedg[is][ibl];
         }
     }
+    return true;
 }
 
 #ifdef XFOIL_COMPUTE_NS

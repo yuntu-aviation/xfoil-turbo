@@ -4,6 +4,7 @@
 #include <memory>
 #include <map>
 #include <cmath>
+#include <limits>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -229,6 +230,13 @@ inline bool trchek_skip_mrchdu_cpu(SolverState& st) {
     return true;
 }
 
+// Give up on this point and start the next one afresh.
+inline void layers_do_not_fit(SolverState& st) {
+    st.lblini = st.lipan = st.lvconv = false;
+    st.schur.valid = false;
+    st.rmsbl = st.cl = st.cm = st.cd = st.cdp = st.cdf = std::numeric_limits<float>::quiet_NaN();
+}
+
 inline int viscal(SolverState& st, const AirfoilData& af, int niter, const WakeCache* precomputed_wake = nullptr) {
     constexpr float eps1 = 1.0e-4f;
 
@@ -267,6 +275,7 @@ inline int viscal(SolverState& st, const AirfoilData& af, int niter, const WakeC
     if (!st.lipan) {
         if (st.lblini) gamqv(st);
         stfind(st);
+        if (!layers_fit(st)) { layers_do_not_fit(st); return 0; }
         iblpan(st);
         xicalc(st);
         iblsys(st);
@@ -339,7 +348,7 @@ inline int viscal(SolverState& st, const AirfoilData& af, int niter, const WakeC
 
         qvfue(st);
         gamqv(st);
-        stmove(st);
+        if (!stmove(st)) { layers_do_not_fit(st); return iter; }
         if (st.ist != st.schur.ist) st.schur.valid = false;
         clcalc(st);
         cdcalc(st);

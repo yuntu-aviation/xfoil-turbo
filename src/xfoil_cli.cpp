@@ -284,7 +284,7 @@ void run_gdes(std::istream& in, AirfoilData& af, const PanelParams& pp, bool& ge
                 }
                 if (read_line(in, line)) { auto v = parse_floats(line); if (!v.empty()) deg = v[0]; }
             }
-            gdes_flap(af, xh, yh, deg, false, pp);
+            if (!gdes_flap(af, xh, yh, deg, false, pp)) std::printf("Too many points. Airfoil unchanged.\n");
             buf_changed = true;
         } else if (cmd.rfind("TGAP", 0) == 0) {
             float doc = 0.0f, blend = 0.8f;

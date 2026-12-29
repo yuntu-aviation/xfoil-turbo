@@ -102,7 +102,7 @@ struct XtQdesResult {
 static PanelParams to_pp(const XtPanelParams* p) {
     PanelParams pp;
     if (!p) return pp;
-    if (p->npan > 0) pp.npan = p->npan;
+    if (p->npan > 0) pp.npan = std::max(20, std::min<int>(p->npan, IQX - 2)); // the same limit as PPAR on the command line
     if (p->cvpar > 0) pp.cvpar = p->cvpar;
     if (p->cterat >= 0) pp.cterat = p->cterat;
     if (p->ctrrat > 0) pp.ctrrat = p->ctrrat;

@@ -83,7 +83,7 @@ jobs:
           python -I tests/run_notebook.py
       - name: Wrapper and CLI features with optional live reference checks
         run: |
-          python -m pytest -q -rs tests/test_python_api.py \
+          python -m pytest -q -rs tests/test_python_api.py tests/test_array_limits.py \
             tests/test_release_regression.py::test_new_features_and_fallbacks \
             tests/test_release_regression.py::test_live_fmom \
             tests/test_release_regression.py::test_diverse_airfoils_vs_mit

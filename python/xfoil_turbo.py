@@ -262,6 +262,8 @@ class PanelParams:
     xpref2: float = 1.0
 
     def to_c(self) -> XtPanelParams:
+        if self.npan > 0 and not 20 <= self.npan <= 498:
+            raise ValueError(f"npan={self.npan} is outside the range of 20 to 498 panel nodes")
         return XtPanelParams(
             self.npan, self.cvpar, self.cterat, self.ctrrat,
             self.xsref1, self.xsref2, self.xpref1, self.xpref2,
