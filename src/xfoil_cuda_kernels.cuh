@@ -3327,8 +3327,8 @@ extern "C" __global__ __launch_bounds__(160, 3) void k_schur_lu_smem(
                         sPanel[tid * p_ld + k] = sPanel[tid * p_ld + p];
                         sPanel[tid * p_ld + p] = tmp;
                     }
-                    __syncthreads();
                 }
+                __syncthreads(); // every thread must read s_bval and s_brow before they are updated below
                 float pv = sPanel[k * p_ld + k];
                 float inv_piv = (fabsf(pv) > 1e-30f) ? __frcp_rn(pv) : 0.0f;
                 float rk0 = s_rhs0[jb + k], rk1 = s_rhs1[jb + k];
@@ -3363,6 +3363,7 @@ extern "C" __global__ __launch_bounds__(160, 3) void k_schur_lu_smem(
                 S[(jb + r) * s_ld + (jb + c)] = sPanel[c * p_ld + r];
             }
             if (tid < ib) states[slot].lu_piv[jb + tid] = jb + s_piv[tid];
+            __syncthreads(); // finish storing the factors before sDiag reuses sPanel below
         }
 
         const int col_start = jb + ib;

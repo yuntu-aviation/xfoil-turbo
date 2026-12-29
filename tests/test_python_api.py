@@ -13,6 +13,24 @@ sys.path.insert(0, str(ROOT / "python"))
 import xfoil_turbo as xt
 
 
+def test_gpu_repeatability():
+    """Copies of one job in a large GPU batch must return identical results."""
+    if not xt.cuda_init():
+        if os.environ.get("XFOIL_TEST_REQUIRE_GPU") == "1":
+            raise AssertionError(f"GPU required, found: {xt.cuda_device_name()}")
+        import pytest
+        pytest.skip("CUDA is not available")
+    afs = [xt.Airfoil.naca(code) for code in ("0012", "2412", "4412", "0018")]
+    alphas = np.arange(0.0, 10.1, 0.5)
+    jobs = [(k, xt.PolarConfig(re=re), alphas) for k in range(len(afs)) for re in (1e5, 2e5, 5e5)]
+    copies = 32
+    polars, stats = xt.solve_batch(afs, jobs * copies, backend="gpu")
+    assert stats.gpu_steps > 0
+    for i, pol in enumerate(polars):
+        for field in ("cl", "cd", "cm", "converged"):
+            assert np.array_equal(pol[field], polars[i % len(jobs)][field]), (i, field)
+
+
 def main():
     gpu_ok = xt.cuda_init()
     print(f"CUDA ready={gpu_ok}, device='{xt.cuda_device_name()}'")
